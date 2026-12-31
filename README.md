@@ -1,4 +1,4 @@
-# Volunteer Shift Hub — Spring Boot Lab 02
+# Volunteer Shift Hub — Spring Boot Lab 03
 
 A Spring Boot REST API for managing organizer profiles (`OrganizerProfile`) and their volunteer shift listings (`VolunteerShift`), backed by a persistent relational database through Spring Data JPA.
 
@@ -17,23 +17,28 @@ src/main/java/edu/sst/volunteershifthub/
 │   ├── OrganizerProfileController.java
 │   └── VolunteerShiftController.java
 ├── dto/
+│   ├── ErrorResponse.java
 │   ├── OrganizerProfileCreateRequest.java
+│   ├── OrganizerProfilePageResponse.java
 │   ├── OrganizerProfilePatchRequest.java
 │   ├── OrganizerProfileReplaceRequest.java
 │   ├── OrganizerProfileResponse.java
 │   ├── VolunteerShiftCreateRequest.java
+│   ├── VolunteerShiftPageResponse.java
 │   ├── VolunteerShiftPatchRequest.java
 │   ├── VolunteerShiftReplaceRequest.java
 │   └── VolunteerShiftResponse.java
 ├── entity/
 │   ├── OrganizerProfile.java
 │   └── VolunteerShift.java
+├── exception/          # custom exceptions + GlobalExceptionHandler
 ├── repository/
 │   ├── OrganizerProfileRepository.java
 │   └── VolunteerShiftRepository.java
-└── service/
-    ├── OrganizerProfileService.java
-    └── VolunteerShiftService.java
+├── service/
+│   ├── OrganizerProfileService.java
+│   └── VolunteerShiftService.java
+└── validation/         # TrimmedSize, NoExplicitNulls
 ```
 
 ## Setup & Database Instructions
@@ -73,8 +78,8 @@ Tests use an isolated in-memory H2 database configured in `src/test/resources/ap
 | HTTP | Path | Controller Method | Status Codes |
 |---|---|---|---|
 | `POST` | `/api/profiles` | `create` | `201`, `400`, `409` |
-| `GET` | `/api/profiles` | `findAll` | `200` |
-| `GET` | `/api/profiles/{id}` | `findById` | `200`, `404` |
+| `GET` | `/api/profiles` | `findAll` | `200`, `400` |
+| `GET` | `/api/profiles/{id}` | `findById` | `200`, `400`, `404` |
 | `PUT` | `/api/profiles/{id}` | `replace` | `200`, `400`, `404`, `409` |
 | `PATCH` | `/api/profiles/{id}` | `patch` | `200`, `400`, `404`, `409` |
 | `GET` | `/api/profiles/search?tag=...` | `searchByTag` | `200`, `400` |
@@ -84,12 +89,30 @@ Tests use an isolated in-memory H2 database configured in `src/test/resources/ap
 | HTTP | Path | Controller Method | Status Codes |
 |---|---|---|---|
 | `POST` | `/api/listings` | `create` | `201`, `400`, `404` |
-| `GET` | `/api/listings` | `findAll` | `200` |
-| `GET` | `/api/listings/{id}` | `findById` | `200`, `404` |
+| `GET` | `/api/listings` | `findAll` | `200`, `400` |
+| `GET` | `/api/listings/{id}` | `findById` | `200`, `400`, `404` |
 | `PUT` | `/api/listings/{id}` | `replace` | `200`, `400`, `404` |
 | `PATCH` | `/api/listings/{id}` | `patch` | `200`, `400`, `404` |
 | `GET` | `/api/listings/search?tag=...` | `searchByTag` | `200`, `400` |
-| `GET` | `/api/listings/by-owner/{ownerId}` | `findByOwnerId` | `200`, `404` |
+| `GET` | `/api/listings/by-owner/{ownerId}` | `findByOwnerId` | `200`, `400`, `404` |
+
+### Pagination
+
+All five collection routes accept `page` (default `0`, minimum `0`) and `size` (default `10`, range `1`-`100`), sort by ID ascending, and return:
+
+```json
+{ "content": [], "page": 0, "size": 10, "totalElements": 0, "totalPages": 0, "first": true, "last": true }
+```
+
+An out-of-range page returns `200` with empty `content` and correct totals.
+
+### Errors
+
+Every error uses the same shape. `errors` is `{}` when no specific field is at fault.
+
+```json
+{ "status": 400, "message": "Validation failed", "path": "/api/profiles", "errors": { "name": "name is required" } }
+```
 
 ## Sample Walkthrough Examples
 
@@ -122,7 +145,7 @@ Content-Type: application/json
 ### 3. Search by Tag (case-insensitive exact match)
 - `GET /api/profiles/search?tag=EnViRoNmEnT` → returns matching profiles once (`DISTINCT`)
 - `GET /api/listings/search?tag=CLEANUP` → returns matching shifts once (`DISTINCT`)
-- `GET /api/profiles/search?tag=env` → returns `[]` (partial tags do not match)
+- `GET /api/profiles/search?tag=env` → returns an empty page (partial tags do not match)
 
 ### 4. Retrieve Listings by Owner
 - `GET /api/listings/by-owner/1` → returns shifts belonging to profile `1`
@@ -136,21 +159,11 @@ Content-Type: application/json
 - **Unique contact emails**: `OrganizerProfile.email` has a database unique constraint and is checked case-insensitively via `findByEmailIgnoreCase`, returning `409 Conflict` on duplicates.
 - **PUT vs PATCH & explicit `null` handling**:
   - `PUT` replaces the full editable state of the resource (`name`, `email`, `mission`, `causes` for profiles; `title`, `description`, `tags`, `ownerId` for shifts). Required fields cannot be blank or null.
-  - `PATCH` applies partial updates. **Omitted or explicit `null` fields are ignored and left unchanged**, preserving existing values. Any non-null field supplied is validated (non-blank strings, valid email with uniqueness check, non-blank tag entries, and existing `ownerId`).
+  - `PATCH` applies partial updates. Omitted fields are unchanged, explicit `null` is rejected with `400`, `[]` clears tags, and `{}` is a valid no-op.
 - **Tag normalization**: Tags are trimmed, checked to be non-blank, and deduplicated case-insensitively on write. Custom JPQL queries use bound `:tag` parameters with `LOWER(...) = LOWER(:tag)` and `SELECT DISTINCT`.
-- **Errors without a global handler**: `ResponseStatusException` is used directly in the service layer for `400 Bad Request`, `404 Not Found`, and `409 Conflict`.
+- **Central error handling**: Services throw custom exceptions and `GlobalExceptionHandler` maps them to `ErrorResponse`. Unexpected exceptions are logged and return a generic `500`.
 
-## Verification Checklist & Postman Collection
+## Verification
 
-Import [`postman/VolunteerShiftHub-Lab02.postman_collection.json`](postman/VolunteerShiftHub-Lab02.postman_collection.json) into Postman to run all requests manually.
-
-## Verification Results
-
-`mvn test` passed with **3/3 tests green** (`BUILD SUCCESS`) covering:
-- Create, list, retrieve, replace (`PUT`), patch (`PATCH`), and search for both modules
-- Mixed-case exact tag search and partial/no-match empty array (`[]`)
-- Lookup by existing owner (`200`) and unknown owner (`404`)
-- Duplicate contact email on create and update (`409`)
-- Invalid inputs (`400`) and missing records (`404`)
-- Explicit `null` fields in `PATCH` preserve existing values
-- File-backed H2 persistence across restarts
+- `mvn test` covers valid Lab 02 requests, invalid POST/PUT/PATCH, IDs and paging, all five paginated routes, missing resources, duplicate email, malformed requests, 405/406/415, and the simulated 500.
+- Import [`postman/VolunteerShiftHub-Lab03.postman_collection.json`](postman/VolunteerShiftHub-Lab03.postman_collection.json) and run the whole collection in order against the running app. Each request checks its expected status.

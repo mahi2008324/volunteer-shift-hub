@@ -15,7 +15,7 @@
     <artifactId>volunteer-shift-hub</artifactId>
     <version>0.0.1-SNAPSHOT</version>
     <name>Volunteer Shift Hub</name>
-    <description>Spring Boot Lab 02 - Volunteer Shift Hub API</description>
+    <description>Spring Boot Lab 03 - Volunteer Shift Hub API</description>
 
     <properties>
         <java.version>21</java.version>

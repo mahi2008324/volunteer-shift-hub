@@ -67,27 +67,27 @@ class VolunteerShiftHubApplicationTests {
         // Find organizer by mixed-case exact tag
         mockMvc.perform(get("/api/profiles/search").param("tag", "EnViRoNmEnT"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(1)))
-                .andExpect(jsonPath("$[0].id").value(profileId))
-                .andExpect(jsonPath("$[0].name").value("River Cleanup Collective"));
+                .andExpect(jsonPath("$.content", hasSize(1)))
+                .andExpect(jsonPath("$.content[0].id").value(profileId))
+                .andExpect(jsonPath("$.content[0].name").value("River Cleanup Collective"));
 
         // Partial tag does not match
         mockMvc.perform(get("/api/profiles/search").param("tag", "env"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(0)));
+                .andExpect(jsonPath("$.content", hasSize(0)));
 
         // Find shift by mixed-case exact tag
         mockMvc.perform(get("/api/listings/search").param("tag", "CLEANUP"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(1)))
-                .andExpect(jsonPath("$[0].id").value(shiftId))
-                .andExpect(jsonPath("$[0].ownerId").value(profileId));
+                .andExpect(jsonPath("$.content", hasSize(1)))
+                .andExpect(jsonPath("$.content[0].id").value(shiftId))
+                .andExpect(jsonPath("$.content[0].ownerId").value(profileId));
 
         // Retrieve listings through owner
         mockMvc.perform(get("/api/listings/by-owner/{ownerId}", profileId))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(1)))
-                .andExpect(jsonPath("$[0].title").value("Riverside sorting shift"));
+                .andExpect(jsonPath("$.content", hasSize(1)))
+                .andExpect(jsonPath("$.content[0].title").value("Riverside sorting shift"));
     }
 
     @Test
@@ -123,15 +123,12 @@ class VolunteerShiftHubApplicationTests {
                                 """))
                 .andExpect(status().isConflict());
 
-        // PATCH updates only supplied field, explicit null leaves others untouched
+        // PATCH updates only supplied field, omitted fields stay untouched
         mockMvc.perform(patch("/api/profiles/{id}", firstId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
-                                  "name": null,
-                                  "email": null,
-                                  "mission": "Updated riverside cleanup mission",
-                                  "causes": null
+                                  "mission": "Updated riverside cleanup mission"
                                 }
                                 """))
                 .andExpect(status().isOk())
@@ -196,10 +193,7 @@ class VolunteerShiftHubApplicationTests {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
-                                  "title": "East gate sorting shift",
-                                  "description": null,
-                                  "tags": null,
-                                  "ownerId": null
+                                  "title": "East gate sorting shift"
                                 }
                                 """))
                 .andExpect(status().isOk())

@@ -1,23 +1,32 @@
 package edu.sst.volunteershifthub.dto;
 
+import edu.sst.volunteershifthub.validation.TrimmedSize;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
 import java.util.Set;
 
 public class OrganizerProfileCreateRequest {
 
     @NotBlank(message = "name is required")
+    @TrimmedSize(min = 2, max = 100, message = "name must be 2 to 100 characters after trimming")
     private String name;
 
     @NotBlank(message = "email is required")
-    @Email(message = "email must be valid")
+    @Email(regexp = "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$", message = "email must be valid")
+    @Size(max = 254, message = "email must be at most 254 characters")
     private String email;
 
     @NotBlank(message = "mission is required")
+    @TrimmedSize(min = 5, max = 1000, message = "mission must be 5 to 1000 characters after trimming")
     private String mission;
 
-    private Set<String> causes;
+    @NotNull(message = "causes is required")
+    @Size(max = 10, message = "causes must contain at most 10 tags")
+    private Set<@NotBlank(message = "cause tag must not be blank")
+            @TrimmedSize(min = 1, max = 40, message = "cause tag must be 1 to 40 characters after trimming") String> causes;
 
     public OrganizerProfileCreateRequest() {
     }
